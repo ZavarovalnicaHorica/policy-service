@@ -1,0 +1,63 @@
+openapi: 3.1.0
+info:
+  title: PolicyService
+  version: 0.1.0
+  description: Pogodba za lokalni razvoj branja ene police z izmišljenimi podatki.
+servers:
+  - url: http://127.0.0.1:5082
+    description: Lokalni razvojni naslov.
+paths:
+  /policies/{number}:
+    get:
+      operationId: getPolicyByNumber
+      summary: Prebere polico po številki.
+      parameters:
+        - name: number
+          in: path
+          required: true
+          description: Številka police.
+          schema:
+            type: string
+            minLength: 1
+          example: POL-1001
+      responses:
+        '200':
+          description: Polica obstaja.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyReadResponse'
+              example:
+                number: POL-1001
+                holderId: c-ana
+                type: CAR
+                validFrom: '2026-01-01'
+                validTo: '2026-12-31'
+        '404':
+          description: Polica s podano številko ne obstaja. Odziv je brez vsebine.
+components:
+  schemas:
+    PolicyReadResponse:
+      type: object
+      required: [number, holderId, type, validFrom, validTo]
+      properties:
+        number:
+          type: string
+          minLength: 1
+          description: Številka, po kateri je bila polica poiskana.
+        holderId:
+          type: string
+          minLength: 1
+          description: Stabilna identiteta lastnika police.
+        type:
+          type: string
+          minLength: 1
+          description: Vrsta zavarovanja, ki jo Claims uporabi kot vrsto zahtevka.
+        validFrom:
+          type: string
+          format: date
+          description: Datum začetka veljavnosti v obliki yyyy-MM-dd.
+        validTo:
+          type: string
+          format: date
+          description: Datum konca veljavnosti v obliki yyyy-MM-dd.
