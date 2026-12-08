@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: PolicyService
+  version: 0.3.0
+  description: Pogodba za branje lastnih polic in presojo njihovega kritja.
+servers:
+  - url: http://127.0.0.1:5082
+    description: Lokalni razvojni naslov.
+security:
+  - bearerAuth: []
+paths:
+  /policies:
+    get:
+      operationId: listOwnPolicies
+      summary: Vrne police prijavljenega lastnika, urejene po številki.
+      responses:
+        '200':
+          description: Seznam lastnih polic. Seznam je prazen, če uporabnik nima polic.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PolicyListItem'
+              example:
+                - number: POL-1001
+                  holderId: c-ana
+                  holderName: Ana Novak
+                  type: CAR
+                  product: Car comprehensive (kasko)
+                  coverage: [Collision and parking damage, Glass breakage]
+                  limit: 15000
+                  deductible: 150
+                  validFrom: '2026-01-01'
+                  validTo: '2026-12-31'
+        '401':
+          description: Žeton manjka ali ga ni mogoče uporabiti za prijavo.
+  /policies/{number}:
+    get:
+      operationId: getPolicyByNumber
+      summary: Prebere lastno polico po številki.
+      parameters:
+        - name: number
+          in: path
+          required: true
+          description: Številka police.
+          schema:
+            type: string
+            minLength: 1
+          example: POL-1001
+      responses:
+        '200':
+          description: Polica pripada prijavljenemu uporabniku.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyReadResponse'
+              example:
+                number: POL-1001
+                holderId: c-ana
+                type: CAR
+                validFrom: '2026-01-01'
+                validTo: '2026-12-31'
+        '401':
+          description: Žeton manjka ali ga ni mogoče uporabiti za prijavo.
+        '404':
+          description: Uporabnik nima police s podano številko. Odziv je brez vsebine.
+  /policies/{number}/coverage-check:
+    post:
+      operationId: checkPolicyCoverage
+      summary: Presodi veljavnost lastne police in kritje na datum škode.
+      parameters:
+        - name: number
+          in: path
+          required: true
+          description: Številka police.
+          schema:
+            type: string
+            minLength: 1
+          example: POL-1001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyCoverageRequest'
+            example:
+              incidentDate: '2026-06-15'
+              coverageCode: COLLISION
+      responses:
+        '200':
+          description: Presoja lastne police. Poslovno negativen rezultat je prav tako 200.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyCoverageResponse'
+              example:
+                number: POL-1001
+                incidentDate: '2026-06-15'
+                coverageCode: COLLISION
+                policyValid: true
+                covered: true
+                reason: COVERED
+        '400':
+          description: Manjka datum ali šifra kritja oziroma telo zahteve ni veljavno.
+        '401':
+          description: Žeton manjka ali ga ni mogoče uporabiti za prijavo.
+        '404':
+          description: Uporabnik nima police s podano številko. Odziv je brez vsebine.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PolicyReadResponse:
+      type: object
+      required: [number, holderId, type, validFrom, validTo]
+      properties:
+        number:
+          type: string
+          minLength: 1
+          description: Številka, po kateri je bila polica poiskana.
+        holderId:
+          type: string
+          minLength: 1
+          description: Stabilna identiteta lastnika police.
+        type:
+          type: string
+          minLength: 1
+          description: Vrsta zavarovanja, ki jo Claims uporabi kot vrsto zahtevka.
+        validFrom:
+          type: string
+          format: date
+          description: Datum začetka veljavnosti v obliki yyyy-MM-dd.
+        validTo:
+          type: string
+          format: date
+          description: Datum konca veljavnosti v obliki yyyy-MM-dd.
+    PolicyListItem:
+      allOf:
+        - $ref: '#/components/schemas/PolicyReadResponse'
+        - type: object
+          required: [holderName, product, coverage, limit, deductible]
+          properties:
+            holderName:
+              type: string
+              description: Prikazno ime lastnika.
+            product:
+              type: string
+              description: Prikazno ime zavarovalnega produkta.
+            coverage:
+              type: array
+              items:
+                type: string
+              description: Prikazni opisi kritij.
+            limit:
+              type: number
+              description: Najvišji znesek na zahtevek v EUR.
+            deductible:
+              type: number
+              description: Odbitna franšiza v EUR.
+    PolicyCoverageRequest:
+      type: object
+      required: [incidentDate, coverageCode]
+      properties:
+        incidentDate:
+          type: string
+          format: date
+          description: Datum škode v obliki yyyy-MM-dd.
+        coverageCode:
+          type: string
+          minLength: 1
+          description: Šifra kritja. Začetni in končni presledki se odstranijo.
+    PolicyCoverageResponse:
+      type: object
+      required: [number, incidentDate, coverageCode, policyValid, covered, reason]
+      properties:
+        number:
+          type: string
+        incidentDate:
+          type: string
+          format: date
+        coverageCode:
+          type: string
+          description: Šifra kritja z velikimi črkami.
+        policyValid:
+          type: boolean
+          description: Datum je v obdobju veljavnosti police, vključno z obema mejama.
+        covered:
+          type: boolean
+          description: Polica na dan škode velja in zahtevano kritje je vključeno brez izključitve.
+        reason:
+          type: string
+          description: Šifra izida presoje. Pri veljavni polici ima izključitev prednost pred kritjem.
+          enum:
+            - POLICY_NOT_YET_VALID
+            - POLICY_EXPIRED
+            - COVERAGE_EXCLUDED
+            - COVERAGE_NOT_CONFIGURED
+            - COVERAGE_NOT_INCLUDED
+            - COVERED
