@@ -11,8 +11,9 @@ port: 8080
 environment: Production
 
 auth:
+  mode: Jwt
   authority: http://auth-service:8081
-  audience: ""
+  #audience: ""
   requireHttpsMetadata: false
 
 database:
