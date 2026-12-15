@@ -20,7 +20,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 {
     options.Authority = auth["Authority"];
     options.Audience = audience;
-    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment() || auth.GetValue("RequireHttpsMetadata", true);
+    // Default: HTTPS outside Development. Inside a cluster auth-service is reached over plain HTTP, so it can be turned off.
+    options.RequireHttpsMetadata = auth.GetValue("RequireHttpsMetadata", !builder.Environment.IsDevelopment());
     options.MapInboundClaims = false;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -47,6 +48,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+// Database:Migrate=true applies the EF Core migrations at startup (local Docker Compose).
+// Without it the migrations are a separate deployment step (dotnet ef database update).
+if (app.Configuration.GetValue("Database:Migrate", false))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<PolicyDbContext>().Database.MigrateAsync();
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -54,11 +64,21 @@ app.MapGet("/", () => "Hello World!");
 
 var policies = app.MapGroup("/policies").RequireAuthorization();
 
-policies.MapGet("", async (ClaimsPrincipal user, PolicyDbContext db, CancellationToken cancellationToken) =>
+policies.MapGet("", async (ClaimsPrincipal user, PolicyDbContext db, CancellationToken cancellationToken, string? holderId) =>
 {
-    var holderId = user.FindFirstValue("sub");
-    var ownPolicies = await db.Policies
-        .Where(policy => policy.HolderId == holderId)
+    // Customers see their own policies. Employees and AgentService see every policy, or one holder's with ?holderId=.
+    var query = db.Policies.AsQueryable();
+    if (!StaffAccess.IsStaff(user))
+    {
+        var ownId = user.FindFirstValue("sub");
+        query = query.Where(policy => policy.HolderId == ownId);
+    }
+    else if (!string.IsNullOrWhiteSpace(holderId))
+    {
+        query = query.Where(policy => policy.HolderId == holderId);
+    }
+
+    var ownPolicies = await query
         .OrderBy(policy => policy.Number)
         .Select(policy => new PolicyListItem(
             policy.Number,
@@ -79,8 +99,9 @@ policies.MapGet("", async (ClaimsPrincipal user, PolicyDbContext db, Cancellatio
 policies.MapGet("/{number}", async (string number, ClaimsPrincipal user, PolicyDbContext db, CancellationToken cancellationToken) =>
 {
     var holderId = user.FindFirstValue("sub");
+    var isStaff = StaffAccess.IsStaff(user);
     var policy = await db.Policies
-        .Where(policy => policy.Number == number && policy.HolderId == holderId)
+        .Where(policy => policy.Number == number && (isStaff || policy.HolderId == holderId))
         .Select(policy => new PolicyReadResponse(
             policy.Number,
             policy.HolderId,
@@ -105,8 +126,9 @@ policies.MapPost("/{number}/coverage-check", async (
     }
 
     var holderId = user.FindFirstValue("sub");
+    var isStaff = StaffAccess.IsStaff(user);
     var policy = await db.Policies.AsNoTracking().SingleOrDefaultAsync(
-        policy => policy.Number == number && policy.HolderId == holderId,
+        policy => policy.Number == number && (isStaff || policy.HolderId == holderId),
         cancellationToken);
 
     if (policy is null)
@@ -122,6 +144,19 @@ app.Run();
 
 public partial class Program
 {
+}
+
+/// <summary>Employees (and AgentService, which signs in with the AGENT role) may read every policy.</summary>
+internal static class StaffAccess
+{
+    private static readonly HashSet<string> StaffRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "AGENT", "REVIEWER", "ADMIN", "EMPLOYEE", "MANAGER"
+    };
+
+    // MapInboundClaims is off, so auth-service's "roles" array arrives as one "roles" claim per role.
+    public static bool IsStaff(ClaimsPrincipal user) =>
+        user.FindAll("roles").Concat(user.FindAll("role")).Any(claim => StaffRoles.Contains(claim.Value));
 }
 
 internal sealed record PolicyReadResponse(
