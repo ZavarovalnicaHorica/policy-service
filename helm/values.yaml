@@ -1,0 +1,33 @@
+name: policy-service
+
+replicaCount: 1
+
+image:
+  repository: policy-service
+  tag: dev
+  pullPolicy: IfNotPresent
+
+port: 8080
+environment: Production
+
+auth:
+  authority: http://auth-service:8081
+  audience: ""
+  requireHttpsMetadata: false
+
+database:
+  # Provision this secret in the staging namespace with key DB_CONNECTION_STRING.
+  secretName: db-policy
+
+route:
+  enabled: true
+  gateway: horica-gateway
+  pathPrefix: /api/policies
+  rewritePrefix: /policies
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
