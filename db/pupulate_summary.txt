@@ -1,0 +1,16 @@
+# ZavarovalnicaHorica - Seeded Policy Numbers
+# POLICY_NUMBER   | TYPE   | HOLDER_EMAIL      | HOLDER_UUID                          | LINKED_CLAIM
+POL-CAR-1001      | CAR    | client1@test.com  | 40000000-0000-0000-0000-000000000001 | CLM-1001 (Approved)
+POL-CAR-1002      | CAR    | client2@test.com  | 40000000-0000-0000-0000-000000000002 | CLM-1002 (NeedsReview)
+POL-HOME-1003     | HOME   | client3@test.com  | 40000000-0000-0000-0000-000000000003 | CLM-1003 (NeedsReview)
+POL-TRAVEL-1004   | TRAVEL | client4@test.com  | 40000000-0000-0000-0000-000000000004 | CLM-1004 (NeedsInfo)
+POL-HEALTH-1005   | HEALTH | client5@test.com  | 40000000-0000-0000-0000-000000000005 | CLM-1005 (Submitted)
+POL-CAR-1006      | CAR    | client6@test.com  | 40000000-0000-0000-0000-000000000006 | CLM-1006 (Submitted)
+POL-HOME-1007     | HOME   | client7@test.com  | 40000000-0000-0000-0000-000000000007 | CLM-1007 (Approved)
+POL-TRAVEL-1008   | TRAVEL | client8@test.com  | 40000000-0000-0000-0000-000000000008 | CLM-1008 (Rejected)
+POL-HEALTH-1009   | HEALTH | client9@test.com  | 40000000-0000-0000-0000-000000000009 | CLM-1009 (NeedsReview)
+POL-CAR-1010      | CAR    | client10@test.com | 40000000-0000-0000-0000-000000000010 | CLM-1010 (NeedsInfo)
+POL-HOME-1011     | HOME   | client11@test.com | 40000000-0000-0000-0000-000000000011 | (none - free for testing)
+POL-TRAVEL-1012   | TRAVEL | client12@test.com | 40000000-0000-0000-0000-000000000012 | (none - free for testing)
+POL-HOME-1101     | HOME   | client1@test.com  | 40000000-0000-0000-0000-000000000001 | (none - extra for client1)
+POL-TRAVEL-1102   | TRAVEL | client1@test.com  | 40000000-0000-0000-0000-000000000001 | (none - extra for client1)
